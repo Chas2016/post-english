@@ -90,6 +90,8 @@
 
 这是原生 JavaScript 编写的 Manifest V3 扩展。使用 Node.js 24+ 运行 `npm test`，用 `npm run package` 生成安装包。打包需要本机提供 `zip` 命令。提 Issue、提交 PR 和发版步骤见 [贡献指南](CONTRIBUTING.md)。安全问题请参阅 [安全报告指南](SECURITY.md)，版本变更见 [更新记录](CHANGELOG.md)。
 
+模块边界和请求链路见[扩展架构](docs/architecture.md)。
+
 - `popup/` 显示当前页面状态、切换阅读模式和翻译服务。
 - `options/` 管理阅读偏好、服务配置、连接测试和缓存。
 - `compose/` 将中文草稿改写为英文，并可在 X 中打开预填编辑器。
