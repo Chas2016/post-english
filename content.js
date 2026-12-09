@@ -726,13 +726,14 @@
   }
 
   async function toggleStudyTranslation(entry, button) {
-    const show = entry.textNode.hidden;
+    const show = entry.textNode.hidden || entry.retryTranslation;
     entry.textNode.hidden = !show;
     button.setAttribute('aria-expanded', String(show));
     button.textContent = show ? '收起译文' : '查看译文';
     if (!show || entry.pending || entry.translation) return;
 
     entry.pending = true;
+    entry.retryTranslation = false;
     entry.textNode.textContent = '翻译中…';
     const gen = state.generation;
     try {
@@ -745,7 +746,8 @@
     } catch (error) {
       if (state.generation === gen && isCurrent(entry)) {
         entry.textNode.textContent = '翻译失败：' + error.message;
-        button.textContent = '收起提示';
+        entry.retryTranslation = true;
+        if (!entry.textNode.hidden) button.textContent = '重试翻译';
       }
     } finally {
       entry.pending = false;
