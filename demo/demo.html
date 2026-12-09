@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>免 Key 体验 · 读帖英语</title>
+  <link rel="stylesheet" href="demo.css" />
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="badge">读帖英语 · 免 Key 体验</p>
+      <h1>从读懂一帖，到记住一个表达</h1>
+      <p class="intro">帖子和解析均为内置示例。不登录 X，不调用模型，也不会修改你的收藏或学习记录。</p>
+    </header>
+
+    <section id="read-step" aria-labelledby="read-heading">
+      <h2 id="read-heading" tabindex="-1">1 / 3　读懂原帖</h2>
+      <article class="post" aria-label="第一条示例帖">
+        <p>示例帖 · 产品更新</p>
+        <blockquote lang="en">The beta is finally ready. We’re rolling it out to a small group this week.</blockquote>
+      </article>
+      <button type="button" id="explain" aria-expanded="false" aria-controls="explanation">帮我读懂</button>
+      <div id="explanation" class="panel" hidden>
+        <h3 id="explanation-heading" tabindex="-1">帖文大意</h3>
+        <p>测试版终于准备好了。这周先开放给一小部分人使用。</p>
+        <p><strong lang="en">roll out</strong> 在这里不是「滚出来」，而是「推出、逐步开放」。说话者打算先选一小批用户试用。</p>
+        <button type="button" id="save">收藏这个表达（演示）</button>
+      </div>
+    </section>
+
+    <section id="saved-step" aria-labelledby="saved-heading" hidden>
+      <h2 id="saved-heading" tabindex="-1">2 / 3　收藏表达</h2>
+      <div class="panel">
+        <h3 lang="en">roll out</h3>
+        <p>推出、逐步开放</p>
+        <p class="intro">示例收藏只在本页有效。接下来看看换了语境，你还能不能认出它。</p>
+      </div>
+      <button type="button" id="next-post">换一条帖复习</button>
+    </section>
+
+    <section id="review-step" aria-labelledby="review-heading" hidden>
+      <h2 id="review-heading" tabindex="-1">3 / 3　换帖复习</h2>
+      <article class="post" aria-label="第二条示例帖">
+        <p>示例帖 · 市政新闻</p>
+        <blockquote lang="en">The city will roll out a new bike-share program in three neighborhoods this spring.</blockquote>
+      </article>
+      <form id="review-form">
+        <fieldset>
+          <legend>这条新帖里的 <strong lang="en">roll out</strong> 是什么意思？</legend>
+          <label><input type="radio" name="answer" value="remove" required /> 取消原有项目</label>
+          <label><input type="radio" name="answer" value="launch" /> 推出新项目</label>
+          <label><input type="radio" name="answer" value="move" /> 把自行车搬出街区</label>
+        </fieldset>
+        <button type="submit">查看结果</button>
+      </form>
+      <div id="review-result" class="panel" hidden>
+        <h3 id="result-heading" tabindex="-1"></h3>
+        <p>市政府将在春季先向三个街区推出新的共享单车计划。这里和第一条帖一样，<strong lang="en">roll out</strong> 指「推出」，不是搬运或取消。</p>
+        <p class="intro">想在真实帖子里试？到插件设置页配置 DeepSeek 或 MiniMax，再打开 X。配置后，真实帖文的解读和复习请求会发送给你选择的服务商，按其账户规则计费。</p>
+        <div class="actions">
+          <a href="../options/options.html">打开插件设置</a>
+          <button type="button" class="secondary" id="restart">重新体验</button>
+        </div>
+      </div>
+    </section>
+    <noscript>请启用 JavaScript 后再运行互动演示。</noscript>
+  </main>
+</body>
+</html>

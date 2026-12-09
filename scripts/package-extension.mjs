@@ -17,6 +17,7 @@ const files = [
   'content.css', 'content.js',
   'x-context.js', 'x-learning.css', 'x-learning.js', 'x-learning-ui.js',
   'compose/compose.css', 'compose/compose.html', 'compose/compose.js',
+  'demo/demo.css', 'demo/demo.html', 'demo/demo.js',
   'options/options.css', 'options/options.html', 'options/options.js',
   'popup/popup.css', 'popup/popup.html', 'popup/popup.js',
   'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png'

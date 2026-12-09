@@ -1,0 +1,97 @@
+:root {
+  color-scheme: light dark;
+  --canvas: #f5f7fb;
+  --surface: #fff;
+  --text: #172338;
+  --muted: #48566d;
+  --accent: #1456c0;
+  --line: #d5dfed;
+  --tint: #edf4ff;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #111827;
+    --surface: #1b2639;
+    --text: #edf4ff;
+    --muted: #becbdf;
+    --accent: #9ec4ff;
+    --line: #465874;
+    --tint: #253650;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--canvas);
+}
+
+main {
+  width: min(100% - 2rem, 42rem);
+  margin: 2.25rem auto;
+}
+
+header { margin-bottom: 1.25rem; }
+h1 { margin: .5rem 0; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.25; }
+h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+h3 { margin: 0; font-size: 1.06rem; }
+p { margin: .4rem 0 .8rem; }
+.intro { color: var(--muted); }
+
+.badge {
+  display: inline-block;
+  margin: 0;
+  padding: .12rem .65rem;
+  border-radius: 1rem;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+section {
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.post, .panel {
+  padding: .9rem 1rem;
+  margin: 0 0 1rem;
+  border-radius: .6rem;
+  background: var(--tint);
+}
+
+.post p { color: var(--muted); font-size: .84rem; margin-top: 0; }
+blockquote { margin: 0; font-size: 1.1rem; }
+.panel { margin-top: .9rem; margin-bottom: 0; }
+
+button {
+  padding: .54rem .88rem;
+  border: 1px solid var(--accent);
+  border-radius: .5rem;
+  background: var(--accent);
+  color: var(--canvas);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button.secondary { color: var(--accent); background: transparent; }
+button:hover { opacity: .88; }
+a { color: var(--accent); text-underline-offset: .14em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
+label { display: block; width: fit-content; padding: .28rem 0; cursor: pointer; }
+#next-post { margin-top: 1rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+
+@media (forced-colors: active) {
+  button, button.secondary { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
+}
