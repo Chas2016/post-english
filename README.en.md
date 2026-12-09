@@ -8,10 +8,12 @@ Screenshots show the actual extension interface with sample posts, translations,
 
 ## Install and get started
 
-1. Download and extract `post-english-v<version>.zip` from the repository’s Releases page, or download or clone the source. Use the folder containing `manifest.json`. No build step is required.
+1. If a ZIP is available on [Releases](https://github.com/Chas2016/post-english/releases), download and extract it. Otherwise download or clone the source. Use the folder containing `manifest.json`. No build step is required.
 2. Open `chrome://extensions/`, enable **Developer mode**, click **Load unpacked**, and select that folder. To update an existing installation, replace the files in the original folder, click **Reload** on the extension card, and refresh the web page.
-3. Open **Settings** (设置) from the extension popup. Enter a DeepSeek or MiniMax API key, test the connection, save your settings, and select your default provider.
-4. Open an English post on X and click **Help me understand** (帮我读懂) below the post. The extension interface is in Simplified Chinese.
+3. Open the extension popup and choose **Try without an API key** (免 Key 体验). Read, save, and review a sample expression without a model call.
+4. For a real post, open **Settings** (设置), save a DeepSeek or MiniMax API key, then choose **Read your first real post** (读第一条真实帖). On the post, click **Help me understand** (帮我读懂). The interface is in Simplified Chinese.
+
+For a short test checklist and feedback instructions, see the [pilot guide](docs/pilot.md) (Chinese).
 
 ![Toolbar popup showing the current X page, four reading modes, saved expressions, the post editor, and model selection](docs/screenshots/toolbar.png)
 
