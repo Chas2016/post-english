@@ -23,7 +23,7 @@ function installChromeStub() {
     async sendMessage({ type }) {
       if (type === 'GET_CONFIG') {
         return { autoTranslate: true, displayMode: 'study', activeProvider: 'deepseek',
-          providers: { deepseek: { apiKey: 'fixture' } } };
+          providers: { deepseek: { hasKey: true } } };
       }
       if (type === 'DO_TRANSLATE') {
         requests++;

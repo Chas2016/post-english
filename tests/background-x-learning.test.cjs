@@ -6,6 +6,10 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const background = fs.readFileSync(path.join(__dirname, '../background.js'), 'utf8');
+const extensionOrigin = 'chrome-extension://test-fixture-id/';
+const settingsPage = { url: extensionOrigin + 'options/options.html' };
+const popupPage = { url: extensionOrigin + 'popup/popup.html' };
+const contentScript = { url: 'https://x.com/project/status/123', tab: { id: 1 } };
 const currentText = 'We decided to take the beta off the schedule.\nBack to testing.';
 const parentText = 'The beta went down six times last week.';
 const example = {
@@ -41,8 +45,10 @@ function getAnalysis() {
 
 function memoryStorage(initial = {}) {
   const data = structuredClone(initial);
+  const accessLevels = [];
   return {
-    data,
+    data, accessLevels,
+    async setAccessLevel({ accessLevel }) { accessLevels.push(accessLevel); },
     async get(keys) {
       await new Promise((resolve) => setImmediate(resolve));
       const names = keys === null ? Object.keys(data) : Array.isArray(keys) ? keys : [keys];
@@ -81,6 +87,7 @@ function worker(respond, config) {
   let opened = 0;
   const chrome = {
     runtime: {
+      getURL: (path) => extensionOrigin + path,
       onInstalled: event,
       onStartup: event,
       onMessage: { addListener: (value) => { listener = value; } },
@@ -119,9 +126,9 @@ function worker(respond, config) {
       await sync.set({ [key]: value });
       onStorageChange({ [key]: { newValue: value } }, 'sync');
     },
-    async request(type, data) {
+    async request(type, data, sender = contentScript) {
       return new Promise((resolve) => {
-        assert.equal(listener({ type, ...data }, {}, (result) => resolve(structuredClone(result))), true);
+        assert.equal(listener({ type, ...data }, sender, (result) => resolve(structuredClone(result))), true);
       });
     }
   };
@@ -134,11 +141,39 @@ const explainInput = {
   includeChinese: false
 };
 
+test('旧版服务密钥迁至本机，网页与弹窗只读配置状态', async () => {
+  const app = worker(() => assert.fail('读取设置不需请求模型'));
+  const visible = await app.request('GET_CONFIG');
+  assert.equal(visible.providers.deepseek.hasKey, true);
+  assert.equal(Object.hasOwn(visible.providers.deepseek, 'apiKey'), false);
+  assert.equal(Object.hasOwn((await app.request('GET_CONFIG', {}, popupPage)).providers.deepseek, 'apiKey'), false);
+  assert.deepEqual(app.local.accessLevels, ['TRUSTED_CONTEXTS']);
+  assert.deepEqual(app.sync.accessLevels, ['TRUSTED_CONTEXTS']);
+  assert.equal(Object.hasOwn(app.sync.data.providers.deepseek, 'apiKey'), false);
+  assert.equal(Object.hasOwn(app.sync.data.providers.minimax, 'apiKey'), false);
+  assert.equal(app.local.data.providerApiKeys.deepseek, 'deepseek-test-key');
+  assert.equal((await app.request('GET_CONFIG', {}, settingsPage)).providers.deepseek.apiKey, 'deepseek-test-key');
+});
+
+test('设置页可更换与清空 Key，且服务元数据仍可同步', async () => {
+  const app = worker(() => assert.fail('保存设置不需请求模型'));
+  const config = { providers: { deepseek: { apiKey: 'new-fixture-key', model: 'updated-model' } } };
+  assert.equal((await app.request('SAVE_CONFIG', { config }, settingsPage)).ok, true);
+  assert.equal(app.local.data.providerApiKeys.deepseek, 'new-fixture-key');
+  assert.equal(app.sync.data.providers.deepseek.model, 'updated-model');
+  assert.equal(Object.hasOwn(app.sync.data.providers.deepseek, 'apiKey'), false);
+  assert.equal((await app.request('SAVE_CONFIG', { config: { activeProvider: 'deepseek' } }, popupPage)).ok, true);
+
+  const clear = { providers: { deepseek: { apiKey: '' } } };
+  assert.equal((await app.request('SAVE_CONFIG', { config: clear }, settingsPage)).ok, true);
+  assert.equal((await app.request('GET_CONFIG')).providers.deepseek.hasKey, false);
+  assert.equal((await app.request('GET_CONFIG', {}, settingsPage)).providers.deepseek.apiKey, '');
+  assert.equal(app.local.data.providerApiKeys.minimax, 'minimax-test-key');
+});
+
 test('缓存空间只计缓存内容，并发命中和手动清空保留历史计数', async () => {
   const app = worker(({ input }) => typeof input === 'string' ? '示例译文' : getAnalysis());
-  const config = await app.request('GET_CONFIG');
   const translate = {
-    config,
     host: 'www.x.com',
     texts: ['The beta is going well.'],
     targets: ['中文']
@@ -174,7 +209,7 @@ test('定时清理按保留时间删除到期条目，兼容旧缓存和关闭�
     xLearnItems: [{ id: 'saved' }]
   });
   assert.equal((await app.request('GET_CONFIG')).cacheRetentionDays, 30);
-  assert.equal((await app.request('SAVE_CONFIG', { config: { cacheRetentionDays: -1 } })).ok, false);
+  assert.equal((await app.request('SAVE_CONFIG', { config: { cacheRetentionDays: -1 } }, settingsPage)).ok, false);
   await app.changeSetting('cacheRetentionDays', 0);
   app.runCleanup();
   assert.equal((await app.request('GET_CACHE_STATS')).stats.entries, 5);
@@ -197,8 +232,7 @@ test('手动清空后，正在生成的译文不会写回旧缓存', async () =>
     start();
     return model;
   });
-  const config = await app.request('GET_CONFIG');
-  const pending = app.request('DO_TRANSLATE', { config, host: 'x.com', texts: ['We went live.'] });
+  const pending = app.request('DO_TRANSLATE', { host: 'x.com', texts: ['We went live.'] });
   await started;
   assert.equal((await app.request('CLEAR_CACHE')).ok, true);
   finish('已经上线。');
@@ -268,7 +302,7 @@ test('缺少密钥可打开设置，清理缓存保留收藏', async () => {
   assert.deepEqual(await app.request('X_LEARN_OPEN_SETTINGS'), { ok: true });
   assert.equal(app.opened(), 1);
 
-  await app.sync.set({ providers: { deepseek: { apiKey: 'test-key' } } });
+  await app.request('SAVE_CONFIG', { config: { providers: { deepseek: { apiKey: 'test-key' } } } }, settingsPage);
   assert.equal((await app.request('X_LEARN_EXPLAIN', explainInput)).ok, true);
   assert.equal((await app.request('X_LEARN_SAVE', { expression: example, post: originalPost })).ok, true);
   assert.deepEqual(await app.request('CLEAR_CACHE'), { ok: true, count: 2 });

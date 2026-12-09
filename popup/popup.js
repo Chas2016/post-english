@@ -44,7 +44,7 @@
   }
 
   function hasKey(provider = config?.activeProvider) {
-    return Boolean(config?.providers[provider]?.apiKey?.trim());
+    return Boolean(config?.providers[provider]?.hasKey);
   }
 
   function renderProvider() {
@@ -278,7 +278,8 @@
 
   chrome.storage?.onChanged?.addListener((changes, area) => {
     if (area === 'local' && (changes.tokenUsage || changes.tokenUsageByDay)) refreshUsage();
-    if (area === 'sync' && (changes.providers || changes.activeProvider)) {
+    if ((area === 'sync' && (changes.providers || changes.activeProvider)) ||
+        (area === 'local' && changes.providerApiKeys)) {
       chrome.runtime.sendMessage({ type: 'GET_CONFIG' }).then((saved) => {
         if (!saved?.providers) return;
         config = saved;
