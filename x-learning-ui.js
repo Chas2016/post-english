@@ -389,7 +389,7 @@
       await loadShelf(shelf);
     }
 
-    async function loadShelf(shelf, focusIndex) {
+    async function loadShelf(shelf, { focusIndex, focusId } = {}) {
       const { body, container, context } = shelf;
       body.replaceChildren(status('正在读取收藏…'));
       try {
@@ -402,13 +402,36 @@
           return;
         }
 
-        const hint = context?.current?.id ? '用当前 X 帖测试收藏过的表达。' : '在另一条 X 帖的详情页打开这里，可以用该帖复习。';
-        body.append(element('p', 'xl-shelf-hint', hint));
+        const now = Date.now();
+        const due = [];
+        const later = [];
+        for (const item of items) {
+          const dueAt = item.review?.dueAt;
+          (Number.isFinite(dueAt) && dueAt <= now ? due : later).push(item);
+        }
+        due.sort((a, b) => a.review.dueAt - b.review.dueAt);
+        const ordered = due.concat(later);
         const list = element('ul', 'xl-list');
-        items.forEach((item, index) => list.append(savedItem(shelf, item, index)));
-        body.append(list);
+        ordered.forEach((item, index) => list.append(savedItem(shelf, item, index, index < due.length)));
+
+        const dueLabel = '今日可复习 ' + due.length + ' 条';
+        if (due.length) {
+          const jump = button(dueLabel, () => {
+            const entry = list.firstElementChild?.querySelector('.xl-review-entry');
+            entry?.scrollIntoView({ block: 'center' });
+            focus(entry);
+          }, 'xl-button xl-button--primary xl-review-jump');
+          jump.setAttribute('aria-label', dueLabel + '，前往第一条');
+          body.append(jump);
+        } else {
+          body.append(status(dueLabel));
+        }
+
+        const hint = context?.current?.id ? '用当前 X 帖测试收藏过的表达。' : '在另一条 X 帖的详情页打开这里，可以用该帖复习。';
+        body.append(element('p', 'xl-shelf-hint', hint), list);
         if (focusIndex !== undefined) {
-          const nextItem = list.children[Math.min(focusIndex, list.children.length - 1)];
+          const wanted = focusId ? ordered.findIndex(item => item.id === focusId) : -1;
+          const nextItem = list.children[wanted >= 0 ? wanted : Math.min(focusIndex, list.children.length - 1)];
           focus(nextItem?.querySelector('summary') || container.querySelector('h2'));
         }
       } catch (error) {
@@ -419,7 +442,7 @@
       }
     }
 
-    function savedItem(shelf, item, index) {
+    function savedItem(shelf, item, index, due) {
       const row = element('li', 'xl-saved-item');
       const expression = item.expression;
       const details = element('details', 'xl-saved-details');
@@ -439,18 +462,21 @@
       searching.searchParams.set('src', 'typed_query');
       const actions = element('div', 'xl-actions');
       const reviewPost = shelf.context?.current;
-      if (options.onReview && reviewPost?.id && reviewPost.id !== item.post?.id) {
-        const reviewButton = button('用当前帖复习', () => openReview(shelf, item, index), 'xl-button xl-button--primary');
-        actions.append(reviewButton);
+      const canReview = options.onReview && reviewPost?.id && reviewPost.id !== item.post?.id;
+      if (canReview) {
+        actions.append(button('用当前帖复习', () => openReview(shelf, item, index),
+          'xl-button xl-button--primary xl-review-entry'));
       }
       if (original) actions.append(link('收藏出处', original));
-      actions.append(link('在 X 找例句', searching.href));
+      const searchLink = link('在 X 找例句', searching.href);
+      if (!canReview) searchLink.classList.add('xl-review-entry');
+      actions.append(searchLink);
       const removeStatus = status();
       const remove = button('删除', async node => {
         node.setAttribute('aria-disabled', 'true');
         try {
           await options.onDelete(item.id);
-          if (activeShelf === shelf && shelf.container.isConnected) await loadShelf(shelf, index);
+          if (activeShelf === shelf && shelf.container.isConnected) await loadShelf(shelf, { focusIndex: index });
         } catch (error) {
           showError(removeStatus, error, '删除失败，请重试。');
           node.removeAttribute('aria-disabled');
@@ -460,9 +486,11 @@
       if (options.onDelete) actions.append(remove);
       row.append(details);
       const progress = item.review;
+      const progressLabels = due ? ['待复习'] : [];
       if (progress?.attempts > 0) {
-        row.append(element('p', 'xl-progress', '复习 ' + progress.attempts + ' 次 · 答对 ' + progress.correct + ' 次'));
+        progressLabels.push('复习 ' + progress.attempts + ' 次', '答对 ' + progress.correct + ' 次');
       }
+      if (progressLabels.length) row.append(element('p', 'xl-progress', progressLabels.join(' · ')));
       row.append(actions, removeStatus);
       return row;
     }
@@ -470,7 +498,7 @@
     async function openReview(shelf, item, index) {
       const { body, container, context } = shelf;
       const view = element('div', 'xl-review');
-      const back = button('返回收藏', () => loadShelf(shelf, index), 'xl-button xl-button--text');
+      const back = button('返回收藏', () => loadShelf(shelf, { focusIndex: index, focusId: item.id }), 'xl-button xl-button--text');
       const loading = status('正在根据当前 X 帖准备题目…');
       body.replaceChildren(view);
       view.append(back, loading);

@@ -280,6 +280,8 @@
   text-underline-offset: 2px;
 }
 
+.xl-review-jump { margin-block-end: 8px; }
+
 .xl-list {
   display: grid;
   margin: 0;
