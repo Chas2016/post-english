@@ -54,7 +54,7 @@
     <section class="area" aria-labelledby="services-title">
       <div class="section-heading">
         <h2 id="services-title">翻译服务</h2>
-        <p>可先测试连接，再保存服务配置。</p>
+        <p>选择 DeepSeek 或 MiniMax，填入 API Key 后保存。一般不用改接口地址或模型。</p>
       </div>
 
       <div class="card service-default">
@@ -68,6 +68,11 @@
           </div>
         </div>
         <p id="service-status" class="status" role="status"></p>
+        <div id="first-post" hidden>
+          <p id="first-post-tip">下一步：打开一条英文 X 帖，点帖文旁的「帮我读懂」。不会自动调用模型。</p>
+          <button id="open-first-post" class="button primary" type="button" aria-describedby="first-post-tip">读第一条真实帖</button>
+          <p id="first-post-status" class="status" role="status"></p>
+        </div>
       </div>
 
       <div class="provider-grid">
@@ -86,27 +91,30 @@
                   aria-label="显示 DeepSeek API Key">显示</button>
               </div>
             </div>
-            <div class="field">
-              <label for="ds-base">接口地址</label>
-              <input id="ds-base" name="baseUrl" type="text" inputmode="url"
-                placeholder="https://api.deepseek.com" spellcheck="false" />
-            </div>
-            <div class="field">
-              <label for="ds-model-choice">模型</label>
-              <div class="control-row">
-                <div class="select-control">
-                  <select id="ds-model-choice" class="model-choice" aria-describedby="ds-model-status">
-                    <option>载入中…</option>
-                  </select>
+            <details class="provider-advanced">
+              <summary>高级设置：接口地址和模型</summary>
+              <div class="field">
+                <label for="ds-base">接口地址</label>
+                <input id="ds-base" name="baseUrl" type="text" inputmode="url"
+                  placeholder="https://api.deepseek.com" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="ds-model-choice">模型</label>
+                <div class="control-row">
+                  <div class="select-control">
+                    <select id="ds-model-choice" class="model-choice" aria-describedby="ds-model-status">
+                      <option>载入中…</option>
+                    </select>
+                  </div>
+                  <button class="button secondary" id="ds-fetch" type="button" aria-label="获取 DeepSeek 模型">获取列表</button>
                 </div>
-                <button class="button secondary" id="ds-fetch" type="button" aria-label="获取 DeepSeek 模型">获取列表</button>
+                <div class="manual-model" id="ds-manual-model" hidden>
+                  <label for="ds-model">模型 ID</label>
+                  <input id="ds-model" name="model" type="text" placeholder="输入模型 ID" spellcheck="false" />
+                </div>
+                <p id="ds-model-status" class="status model-status" role="status"></p>
               </div>
-              <div class="manual-model" id="ds-manual-model" hidden>
-                <label for="ds-model">模型 ID</label>
-                <input id="ds-model" name="model" type="text" placeholder="输入模型 ID" spellcheck="false" />
-              </div>
-              <p id="ds-model-status" class="status model-status" role="status"></p>
-            </div>
+            </details>
             <div class="provider-actions">
               <button class="button primary" id="ds-save" type="submit">保存配置</button>
               <button class="button secondary" id="ds-test" type="button">测试连接</button>
@@ -130,27 +138,30 @@
                   aria-label="显示 MiniMax API Key">显示</button>
               </div>
             </div>
-            <div class="field">
-              <label for="mm-base">接口地址</label>
-              <input id="mm-base" name="baseUrl" type="text" inputmode="url"
-                     placeholder="https://api.minimax.cn" spellcheck="false" />
-            </div>
-            <div class="field">
-              <label for="mm-model-choice">模型</label>
-              <div class="control-row">
-                <div class="select-control">
-                  <select id="mm-model-choice" class="model-choice" aria-describedby="mm-model-status">
-                    <option>载入中…</option>
-                  </select>
+            <details class="provider-advanced">
+              <summary>高级设置：接口地址和模型</summary>
+              <div class="field">
+                <label for="mm-base">接口地址</label>
+                <input id="mm-base" name="baseUrl" type="text" inputmode="url"
+                       placeholder="https://api.minimax.cn" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="mm-model-choice">模型</label>
+                <div class="control-row">
+                  <div class="select-control">
+                    <select id="mm-model-choice" class="model-choice" aria-describedby="mm-model-status">
+                      <option>载入中…</option>
+                    </select>
+                  </div>
+                  <button class="button secondary" id="mm-fetch" type="button" aria-label="获取 MiniMax 模型">获取列表</button>
                 </div>
-                <button class="button secondary" id="mm-fetch" type="button" aria-label="获取 MiniMax 模型">获取列表</button>
+                <div class="manual-model" id="mm-manual-model" hidden>
+                  <label for="mm-model">模型 ID</label>
+                  <input id="mm-model" name="model" type="text" placeholder="输入模型 ID" spellcheck="false" />
+                </div>
+                <p id="mm-model-status" class="status model-status" role="status"></p>
               </div>
-              <div class="manual-model" id="mm-manual-model" hidden>
-                <label for="mm-model">模型 ID</label>
-                <input id="mm-model" name="model" type="text" placeholder="输入模型 ID" spellcheck="false" />
-              </div>
-              <p id="mm-model-status" class="status model-status" role="status"></p>
-            </div>
+            </details>
             <div class="provider-actions">
               <button class="button primary" id="mm-save" type="submit">保存配置</button>
               <button class="button secondary" id="mm-test" type="button">测试连接</button>

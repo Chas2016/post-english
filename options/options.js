@@ -10,6 +10,8 @@
     minimax: { prefix: 'mm', name: 'MiniMax' }
   };
   const defaultProvider = $('default-provider');
+  // NASA: the first deep-field image from the Webb Space Telescope.
+  const firstPostUrl = 'https://x.com/NASA/status/1546621144358391808';
   const numberFormat = new Intl.NumberFormat('zh-CN');
   const moneyFormat = new Intl.NumberFormat('zh-CN', {
     minimumFractionDigits: 2,
@@ -51,6 +53,33 @@
     if (!response?.ok) throw new Error(response?.error || '插件未返回操作结果');
     return response;
   }
+
+  function renderFirstPost() {
+    $('first-post').hidden = !config?.providers[config.activeProvider]?.apiKey?.trim();
+  }
+
+  $('open-first-post').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const status = $('first-post-status');
+    button.disabled = true;
+    setStatus(status, '');
+    try {
+      const tabs = await chrome.tabs.query({ currentWindow: true }).catch(() => []);
+      const candidates = tabs.filter((tab) => Number.isInteger(tab.id))
+        .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+      const matches = await Promise.all(candidates.map((tab) =>
+        chrome.tabs.sendMessage(tab.id, { type: 'GET_X_LEARNING_PAGE' })
+          .then((result) => result?.available === true)
+          .catch(() => false)));
+      const existing = candidates[matches.indexOf(true)];
+      const reused = existing && await chrome.tabs.update(existing.id, { active: true }).catch(() => null);
+      if (!reused) await chrome.tabs.create({ url: firstPostUrl });
+    } catch {
+      setStatus(status, '无法打开 X。你也可以自己打开一条英文帖，再点击「帮我读懂」。', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   function renderProviderOptions(saved) {
     for (const option of defaultProvider.options) {
@@ -241,10 +270,12 @@
         config[key] = response.config?.[key] ?? value;
         if (revision !== saveRevision) return;
         if (readInput() === draft) renderPreference(input, config[key]);
+        if (key === 'activeProvider') renderFirstPost();
         setStatus(status, '已保存。', 'success');
       } catch (error) {
         if (revision !== saveRevision) return;
         if (readInput() === draft) renderPreference(input, config[key]);
+        if (key === 'activeProvider') renderFirstPost();
         setStatus(status, '保存失败：' + error.message, 'error');
       }
     });
@@ -368,15 +399,21 @@
       event.preventDefault();
       if (fieldset.disabled) return;
       runAction('正在保存配置…', '保存失败', async (settings) => {
+        const selectProvider = settings.apiKey && !config.providers[config.activeProvider]?.apiKey?.trim();
         const response = await request({
           type: 'SAVE_CONFIG',
-          config: { providers: { [provider]: settings } }
+          config: {
+            providers: { [provider]: settings },
+            ...(selectProvider ? { activeProvider: provider } : {})
+          }
         });
-        const saved = response.config?.providers?.[provider] || settings;
-        config.providers[provider] = saved;
+        config = response.config || config;
+        const saved = config.providers[provider];
         renderProviderOptions(config);
+        renderPreference(defaultProvider, config.activeProvider);
         renderSavedSettings(saved);
-        return '配置已保存。';
+        renderFirstPost();
+        return saved.apiKey ? '配置已保存。可点击「读第一条真实帖」继续。' : '配置已保存。';
       });
     });
 
@@ -468,6 +505,7 @@
         input.disabled = false;
       }
       clearCache.disabled = false;
+      renderFirstPost();
       setStatus($('reading-status'), '');
     } catch (error) {
       setStatus($('reading-status'), '载入设置失败：' + error.message + '。请重新打开此页面。', 'error');
