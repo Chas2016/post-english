@@ -63,4 +63,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "dist/post-english-${GITHUB_REF_NAME}.zip" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --notes-from-tag
+            --verify-tag --notes-from-tag
