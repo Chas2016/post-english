@@ -232,8 +232,7 @@
     const response = await request('DO_TRANSLATE', {
       texts: [context.current.text],
       targets: [config?.targetLang || '中文'],
-      host: location.host,
-      config
+      host: location.host
     });
     checkedContext(context);
     const translation = response.translations?.[0];

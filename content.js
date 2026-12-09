@@ -54,6 +54,7 @@
     ball: null,
     composeButton: null,
     composer: null,
+    refreshDockUsage: null,
     observer: null,
     scanTimer: null,
     scanAgain: false,
@@ -78,6 +79,12 @@
           sendResponse({ ok: true });
         }).catch(() => sendResponse({ ok: false }));
         return true;
+      case 'TOKEN_USAGE_CHANGED':
+        ready.then(() => state.refreshDockUsage?.());
+        return false;
+      case 'PAGE_CONFIG_CHANGED':
+        ready.then(() => applyPageConfig(msg.config));
+        return false;
       case 'GET_PAGE_STATE':
       case 'TRANSLATE_PAGE':
       case 'RESTORE_PAGE':
@@ -108,23 +115,23 @@
     applyDisplayMode();
     createFloatingBall();
     if (state.config.autoTranslate && hasProviderKey()) setAutoMode(true);
+  }
 
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'sync') return;
-      for (const key of ['activeProvider', 'providers', 'targetLang', 'enableCache', 'cacheRetentionDays', 'highlightAdvanced']) {
-        if (changes[key]) state.config[key] = changes[key].newValue;
-      }
-      if (changes.targetLang) {
-        state.generation++;
-        restorePage();
-        scheduleViewport();
-      }
-      if (changes.activeProvider || changes.providers) {
-        state.retryAt = 0;
-        if (hasProviderKey()) scheduleViewport();
-      }
-      if (changes.highlightAdvanced && !state.config.highlightAdvanced) clearHighlights(document);
-    });
+  function applyPageConfig(config) {
+    if (!config) return;
+    const previous = state.config;
+    state.config = config;
+    if (previous.targetLang !== config.targetLang) {
+      state.generation++;
+      restorePage();
+      scheduleViewport();
+    }
+    if (previous.activeProvider !== config.activeProvider ||
+        JSON.stringify(previous.providers) !== JSON.stringify(config.providers)) {
+      state.retryAt = 0;
+      if (hasProviderKey()) scheduleViewport();
+    }
+    if (previous.highlightAdvanced && !config.highlightAdvanced) clearHighlights(document);
   }
 
   function createFloatingBall() {
@@ -216,9 +223,7 @@
       midnightTimer = setTimeout(refreshDay, nextMidnight.getTime() - Date.now());
     }
 
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes.tokenUsageByDay) refresh();
-    });
+    state.refreshDockUsage = refresh;
     document.addEventListener('visibilitychange', refreshDay);
     refreshDay();
     return host;
@@ -294,7 +299,7 @@
   }
 
   function hasProviderKey() {
-    return Boolean(state.config.providers?.[state.config.activeProvider]?.apiKey?.trim());
+    return Boolean(state.config.providers?.[state.config.activeProvider]?.hasKey);
   }
 
   function setAutoMode(on) {
@@ -419,7 +424,6 @@
       type: 'DO_TRANSLATE',
       texts: blocks.map((block) => block.text),
       targets: blocks.map((block) => block.targetLang),
-      config: state.config,
       host: location.host
     });
     if (!response?.ok) throw new Error(response?.error || '翻译服务未返回结果');
@@ -470,8 +474,7 @@
     try {
       const resp = await chrome.runtime.sendMessage({
         type: 'ANALYZE_ADVANCED',
-        texts,
-        config: state.config
+        texts
       });
       if (state.generation !== gen) return;
       if (!resp || !resp.ok || state.displayMode === 'original') return;

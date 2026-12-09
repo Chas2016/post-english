@@ -46,6 +46,7 @@ const DEFAULT_CONFIG = {
 
 // 批量翻译时使用的分隔标记（避免与正文冲突）
 const SPLIT_MARK = '\n<<<[[TR_SPLIT]]>>>\n';
+const PROVIDER_KEYS = 'providerApiKeys';
 const USAGE_KEY = 'tokenUsage';
 const DAILY_USAGE_KEY = 'tokenUsageByDay';
 const MIDNIGHT_ALARM = 'token-usage-midnight';
@@ -85,7 +86,8 @@ const CN_HOLIDAYS = {
 };
 const tokenNumber = new Intl.NumberFormat('zh-CN');
 const compactTokenNumber = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 });
-let pendingConfigSave = Promise.resolve();
+const credentialStorageReady = prepareCredentialStorage();
+let pendingConfigSave = credentialStorageReady.catch(() => {});
 let pendingUsageSave = Promise.resolve();
 let pendingBadgeRefresh = Promise.resolve();
 let pendingLearnWrite = Promise.resolve();
@@ -133,9 +135,15 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === CACHE_CLEANUP_ALARM) cleanExpiredCache();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'sync') return;
-  if (changes.enableCache?.newValue === false) cacheGeneration++;
-  if (changes.cacheRetentionDays) cleanExpiredCache();
+  if (area === 'sync') {
+    if (changes.enableCache?.newValue === false) cacheGeneration++;
+    if (changes.cacheRetentionDays) cleanExpiredCache();
+    if (Object.keys(changes).some((key) => Object.hasOwn(DEFAULT_CONFIG, key))) notifyPageConfig();
+  }
+  if (area === 'local') {
+    if (changes[PROVIDER_KEYS]) notifyPageConfig();
+    if (changes[DAILY_USAGE_KEY]) notifyTabs({ type: 'TOKEN_USAGE_CHANGED' });
+  }
 });
 refreshUsageBadge();
 chrome.alarms.get(CACHE_CLEANUP_ALARM)
@@ -144,30 +152,38 @@ chrome.alarms.get(CACHE_CLEANUP_ALARM)
 
 // 统一消息入口
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const settingsPage = isExtensionPage(sender, 'options/options.html');
+  const popupPage = isExtensionPage(sender, 'popup/popup.html');
   switch (msg?.type) {
     case 'GET_CONFIG':
       readConfig()
-        .then(sendResponse)
+        .then((config) => sendResponse(settingsPage ? config : publicConfig(config)))
         .catch(() => sendResponse(null));
       return true;
 
     case 'SAVE_CONFIG':
       {
-        const save = pendingConfigSave.then(() => saveConfig(msg.config));
+        const save = pendingConfigSave.then(() => {
+          if (!settingsPage && !popupPage) throw new Error('只能从扩展设置保存配置');
+          if (!settingsPage && msg.config?.providers) throw new Error('只能从设置页保存服务配置');
+          return saveConfig(msg.config);
+        });
         pendingConfigSave = save.catch(() => {});
-        save.then((config) => sendResponse({ ok: true, config }))
+        save.then((config) => sendResponse({ ok: true, config: settingsPage ? config : publicConfig(config) }))
           .catch((error) => sendResponse({ ok: false, error: error.message }));
       }
       return true;
 
     case 'DO_TRANSLATE':
-      doTranslate(msg.texts, msg.config, msg.host, msg.targets)
+      (settingsPage && msg.config ? Promise.resolve(msg.config) : readConfig())
+        .then((config) => doTranslate(msg.texts, config, msg.host, msg.targets))
         .then((translations) => sendResponse({ ok: true, translations }))
         .catch((err) => sendResponse({ ok: false, error: String(err && err.message || err) }));
       return true;
 
     case 'ANALYZE_ADVANCED':
-      analyzeAdvanced(msg.texts, msg.config)
+      readConfig()
+        .then((config) => analyzeAdvanced(msg.texts, config))
         .then((groups) => sendResponse({ ok: true, groups }))
         .catch((err) => sendResponse({ ok: false, error: String(err && err.message || err) }));
       return true;
@@ -185,7 +201,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
 
     case 'FETCH_MODELS':
-      fetchModels(msg.provider, msg.config)
+      (settingsPage ? fetchModels(msg.provider, msg.config) : Promise.reject(new Error('只能从设置页获取模型')))
         .then((models) => sendResponse({ ok: true, models, source: 'api' }))
         .catch((err) => sendResponse({ ok: false, error: String(err && err.message || err) }));
       return true;
@@ -1344,17 +1360,86 @@ function sendToTab(tabId, message) {
   chrome.tabs.sendMessage(tabId, message).catch(() => {});
 }
 
-// 合并用户配置与默认配置，保证结构完整
+function isExtensionPage(sender, path) {
+  const url = sender?.url?.split(/[?#]/, 1)[0];
+  return url === chrome.runtime.getURL(path);
+}
+
+function withoutProviderKeys(providers) {
+  return Object.fromEntries(Object.entries(providers || {}).map(([name, provider]) => {
+    const { apiKey, ...settings } = provider || {};
+    return [name, settings];
+  }));
+}
+
+function publicConfig(config) {
+  return {
+    ...config,
+    providers: Object.fromEntries(Object.entries(withoutProviderKeys(config.providers)).map(([name, settings]) =>
+      [name, { ...settings, hasKey: Boolean(config.providers[name].apiKey?.trim()) }]))
+  };
+}
+
+async function notifyTabs(message) {
+  try {
+    for (const tab of await chrome.tabs.query({})) sendToTab(tab.id, message);
+  } catch {
+    // 页面重新打开时会读取最新状态。
+  }
+}
+
+async function notifyPageConfig() {
+  try {
+    const config = publicConfig(await readConfig());
+    await notifyTabs({ type: 'PAGE_CONFIG_CHANGED', config });
+  } catch {
+    // 配置尚不可用，页面可在重新打开时重试。
+  }
+}
+
+async function prepareCredentialStorage() {
+  await Promise.all([
+    chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }),
+    chrome.storage.sync.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+  ]);
+  const { providers } = await chrome.storage.sync.get('providers');
+  if (!providers || !Object.values(providers).some((p) => p && Object.hasOwn(p, 'apiKey'))) return;
+
+  const stored = await chrome.storage.local.get(PROVIDER_KEYS);
+  const keys = { ...stored[PROVIDER_KEYS] };
+  for (const name of Object.keys(DEFAULT_CONFIG.providers)) {
+    const key = providers[name]?.apiKey;
+    if (!Object.hasOwn(keys, name) && typeof key === 'string' && key.trim()) keys[name] = key.trim();
+  }
+  // 先安全地落本机，再移除同步副本。
+  await chrome.storage.local.set({ [PROVIDER_KEYS]: keys });
+  await chrome.storage.sync.set({ providers: withoutProviderKeys(providers) });
+}
+
+async function loadStoredConfig() {
+  await credentialStorageReady;
+  const [stored, credentials] = await Promise.all([
+    chrome.storage.sync.get(null),
+    chrome.storage.local.get(PROVIDER_KEYS)
+  ]);
+  const config = mergeConfig({ ...stored, providers: withoutProviderKeys(stored.providers) });
+  for (const name of Object.keys(config.providers)) {
+    config.providers[name].apiKey = credentials[PROVIDER_KEYS]?.[name] || '';
+  }
+  return config;
+}
+
 async function readConfig() {
   await pendingConfigSave;
-  return mergeConfig(await chrome.storage.sync.get(null));
+  return loadStoredConfig();
 }
 
 async function updateInstalledConfig({ reason, previousVersion } = {}) {
+  await credentialStorageReady;
   const stored = await chrome.storage.sync.get(null);
-  const config = mergeConfig(stored);
+  const config = mergeConfig({ ...stored, providers: withoutProviderKeys(stored.providers) });
   if (!stored.providers) {
-    await chrome.storage.sync.set(config);
+    await chrome.storage.sync.set({ ...config, providers: withoutProviderKeys(config.providers) });
     return;
   }
   if (reason !== 'update' || previousVersion !== '1.0.0') return;
@@ -1366,7 +1451,7 @@ async function updateInstalledConfig({ reason, previousVersion } = {}) {
   }
   // 1.0.0 把双语写成默认值，无法区分旧默认与主动选择双语。
   if (config.displayMode === 'bilingual') config.displayMode = DEFAULT_CONFIG.displayMode;
-  await chrome.storage.sync.set({ displayMode: config.displayMode, providers: config.providers });
+  await chrome.storage.sync.set({ displayMode: config.displayMode, providers: withoutProviderKeys(config.providers) });
 }
 
 function mergeConfig(stored) {
@@ -1396,7 +1481,7 @@ async function saveConfig(partial) {
   if (partial.cacheRetentionDays !== undefined && !CACHE_RETENTION_DAYS.includes(partial.cacheRetentionDays)) {
     throw new Error('请选择有效的缓存保留时间');
   }
-  const current = mergeConfig(await chrome.storage.sync.get(null));
+  const current = await loadStoredConfig();
   const updates = {};
   for (const key of Object.keys(DEFAULT_CONFIG)) {
     if (key !== 'providers' && partial[key] !== undefined) updates[key] = partial[key];
@@ -1409,6 +1494,18 @@ async function saveConfig(partial) {
       }
     }
   }
+  const next = { ...current, ...updates };
+  if (updates.providers) {
+    const credentials = await chrome.storage.local.get(PROVIDER_KEYS);
+    const keys = { ...credentials[PROVIDER_KEYS] };
+    for (const name of Object.keys(current.providers)) {
+      const key = partial.providers[name]?.apiKey;
+      if (typeof key === 'string') keys[name] = key.trim();
+      next.providers[name].apiKey = keys[name] || '';
+    }
+    await chrome.storage.local.set({ [PROVIDER_KEYS]: keys });
+    updates.providers = withoutProviderKeys(updates.providers);
+  }
   await chrome.storage.sync.set(updates);
-  return { ...current, ...updates };
+  return next;
 }
