@@ -90,6 +90,8 @@ As of v1.4.0, daily and cumulative records include cost. The extension records t
 
 This Manifest V3 extension uses plain JavaScript. With Node.js 24 or later, run `npm test` to run the tests and `npm run package` to build the ZIP. Packaging requires the `zip` command. See the [contribution guide](CONTRIBUTING.md), [security reporting guide](SECURITY.md), and [changelog](CHANGELOG.md) for project details. These guides are in Chinese.
 
+See [extension architecture](docs/architecture.md) for module boundaries and the request flow.
+
 - `popup/` shows the current page status and lets you switch reading modes and providers.
 - `options/` manages reading preferences, provider setup, connection tests, and caches.
 - `compose/` rewrites Chinese drafts in English and can open a prefilled X composer.
