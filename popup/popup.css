@@ -258,6 +258,11 @@ fieldset:disabled .mode-option {
   text-align: start;
 }
 
+.demo-link {
+  color: inherit;
+  text-decoration: none;
+}
+
 .compose:hover:not([aria-disabled="true"]) {
   border-color: var(--accent);
 }
