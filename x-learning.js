@@ -62,6 +62,10 @@
   window.addEventListener('resize', dismissSelection);
   document.addEventListener('selectionchange', scheduleSelection);
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === 'GET_X_LEARNING_PAGE') {
+      sendResponse({ available: hasLearningPage() && Boolean(document.querySelector(articleSelector)) });
+      return false;
+    }
     if (message?.type !== 'OPEN_X_LEARNING_LIBRARY') return false;
     if (hasLearningPage()) {
       ui.openSaved({ context: getDetailContext() });

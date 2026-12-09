@@ -704,3 +704,22 @@ fieldset {
     padding-inline-end: 3px;
   }
 }
+
+#first-post:not([hidden]) {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#first-post-tip {
+  margin: 0 0 8px;
+}
+
+.provider-advanced > summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.provider-advanced[open] > summary {
+  margin-bottom: 8px;
+}
