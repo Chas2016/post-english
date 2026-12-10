@@ -87,3 +87,71 @@ test('demo reads, saves and reviews without network or storage access', { skip: 
   assert.equal(run.status, 0, run.error?.message || run.stderr);
   assert.equal(run.stdout.match(/<output id="test-result">(.*?)<\/output>/)?.[1], 'passed');
 });
+
+test('popup prioritizes the offline demo only when neither provider is configured', { skip: !chrome }, (t) => {
+  const work = mkdtempSync(path.join(tmpdir(), 'post-english-popup-test-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const file = path.join(work, 'popup.html');
+  const popupDir = path.join(root, 'popup');
+  const html = readFileSync(path.join(popupDir, 'popup.html'), 'utf8');
+  const setup = `<script>
+    let onStorageChange;
+    const providers = { deepseek: { hasKey: false }, minimax: { hasKey: false } };
+    const calls = [];
+    globalThis.chrome ??= {};
+    Object.assign(chrome, {
+      runtime: { async sendMessage({ type }) {
+        calls.push(type);
+        if (type === 'GET_CONFIG') return { activeProvider: 'deepseek', providers: structuredClone(providers) };
+        return { ok: false };
+      } },
+      tabs: {
+        async query() { return [{ id: 1, url: 'https://example.test/' }]; },
+        async sendMessage() { return { enabled: false, mode: 'study' }; }
+      },
+      commands: { async getAll() { return []; } },
+      storage: { onChanged: { addListener(listener) { onStorageChange = listener; } } }
+    });
+  </script>`;
+  const exercise = `<output id="test-result"></output><script>
+    async function runTest() {
+      const out = document.getElementById('test-result');
+      const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+      const demo = document.querySelector('.demo-link');
+      const reading = document.querySelector('.reading');
+      try {
+        await tick();
+        if (reading.previousElementSibling !== demo) throw Error('fresh install did not put demo first');
+        if (demo.getBoundingClientRect().top >= reading.getBoundingClientRect().top) throw Error('demo not visually above reading');
+        if (!demo.getAttribute('href').endsWith('/demo/demo.html')) throw Error('demo is not a local link');
+        providers.minimax.hasKey = true;
+        onStorageChange({ providerApiKeys: {} }, 'local');
+        await tick();
+        if (reading.nextElementSibling !== demo) throw Error('alternate configured provider should keep reading first');
+        providers.minimax.hasKey = false;
+        onStorageChange({ providerApiKeys: {} }, 'local');
+        await tick();
+        if (reading.previousElementSibling !== demo) throw Error('removing the last key did not restore demo first');
+        if (calls.some(type => !['GET_CONFIG', 'GET_TOKEN_USAGE'].includes(type))) throw Error('unexpected background request');
+        out.textContent = 'passed';
+      } catch (error) {
+        out.textContent = error.message;
+      }
+    }
+    runTest();
+  </script>`;
+  writeFileSync(file, html.replace('</head>', setup + '</head>').replace('</body>', exercise + '</body>'));
+  for (const name of ['popup.js', 'popup.css']) {
+    writeFileSync(path.join(work, name), readFileSync(path.join(popupDir, name)));
+  }
+
+  const run = spawnSync(chrome, [
+    '--headless', '--no-sandbox', '--disable-gpu', '--no-first-run',
+    '--disable-background-networking',
+    ...(process.platform === 'darwin' ? ['--single-process'] : []),
+    `--user-data-dir=${path.join(work, 'profile')}`, '--virtual-time-budget=2000',
+    '--dump-dom', pathToFileURL(file).href
+  ], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(run.status, 0, run.error?.message || run.stderr);
+  assert.equal(run.stdout.match(/<output id="test-result">(.*?)<\/output>/)?.[1], 'passed');
+});
