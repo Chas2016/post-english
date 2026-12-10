@@ -8,9 +8,9 @@
 
 ## 安装与使用
 
-1. 如果 [Releases](https://github.com/Chas2016/post-english/releases) 已有安装包，下载 `post-english-v<版本>.zip` 并解压，也可以直接下载或克隆源码。使用包含 `manifest.json` 的目录，无需构建。
+1. 在[最新试用版](https://github.com/Chas2016/post-english/releases/latest)的 Assets 区下载 `post-english-v<版本>.zip`（不是 `Source code (zip)`），然后解压。选用直接包含 `manifest.json` 的文件夹，无需构建。
 2. 打开 Chrome 的 `chrome://extensions/`，开启「开发者模式」，选择「加载已解压的扩展程序」，然后选中该目录。更新已有安装时，在原目录更新文件并点击扩展卡片上的「重新加载」，再刷新网页。
-3. 打开工具栏里的读帖英语，点「免 Key 体验」，先用内置示例试读、收藏并换帖复习。演示不会调用模型。
+3. 打开地址栏右侧的「扩展程序」（拼图图标），选择「读帖英语」，点「免 Key 体验」，先用内置示例试读、收藏并换帖复习。演示不会调用模型。
 4. 要读真实 X 帖，打开「设置」，填入 DeepSeek 或 MiniMax 的 API Key 并保存，然后点「读第一条真实帖」。到帖文旁点击「帮我读懂」。
 
 首次试用遇到卡点？看[试用与反馈指南](docs/pilot.md)。
