@@ -2,6 +2,8 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  const reading = $('reading');
+  const demoLink = $('demo-link');
   const pageSite = $('page-site');
   const pageStatus = $('page-status');
   const pageAction = $('page-action');
@@ -107,6 +109,13 @@
     pageSite.textContent = site || '当前页面';
     pageSite.title = site;
     expressionsButton.hidden = !xHosts.has(site);
+
+    const showDemoFirst = config && !Object.keys(providers).some(hasKey);
+    if (showDemoFirst && reading.previousElementSibling !== demoLink) {
+      reading.before(demoLink);
+    } else if (!showDemoFirst && reading.nextElementSibling !== demoLink) {
+      reading.after(demoLink);
+    }
 
     const [status, action, help, tone, disabled] = pageControls(site);
     pageStatus.textContent = status;
