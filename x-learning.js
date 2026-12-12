@@ -63,7 +63,9 @@
   document.addEventListener('selectionchange', scheduleSelection);
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === 'GET_X_LEARNING_PAGE') {
-      sendResponse({ available: hasLearningPage() && Boolean(document.querySelector(articleSelector)) });
+      const available = hasLearningPage() && Array.from(document.querySelectorAll(articleSelector))
+        .some((article) => posts.getCurrent(article)?.language === 'en');
+      sendResponse({ available });
       return false;
     }
     if (message?.type !== 'OPEN_X_LEARNING_LIBRARY') return false;
