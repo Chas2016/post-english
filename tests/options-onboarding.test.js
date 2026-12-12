@@ -21,10 +21,12 @@ function installStub() {
     minimax: { apiKey: '', model: 'mm-fixture' }
   } };
   const seen = [];
-  let reusable = true;
-  globalThis.fixture = { seen, setReusable: (value) => { reusable = value; } };
+  const listeners = [];
+  const feed = document.getElementById('fixture-feed');
+  globalThis.fixture = { seen, setFeed: (markup) => { feed.innerHTML = markup; } };
   globalThis.chrome ??= {};
   globalThis.chrome.runtime = {
+    onMessage: { addListener: (listener) => listeners.push(listener) },
     async sendMessage(message) {
       seen.push([message.type]);
       if (message.type === 'GET_CONFIG') return structuredClone(config);
@@ -41,7 +43,8 @@ function installStub() {
     async query() { return [{ id: 1, lastAccessed: 1 }, { id: 2, lastAccessed: 5 }]; },
     async sendMessage(id, message) {
       seen.push([message.type, id]);
-      return { available: reusable };
+      if (id !== 2) throw new Error('No content script');
+      return new Promise((resolve) => listeners[0](message, {}, resolve));
     },
     async update(id) { seen.push(['activate', id]); return { id }; },
     async create({ url }) { seen.push(['open', url]); return { id: 3 }; }
@@ -63,15 +66,23 @@ async function runFixture() {
     expect(!panel.hidden && document.getElementById('default-provider').value === 'minimax');
     expect(!fixture.seen.some(([type]) => type === 'open' || type === 'DO_TRANSLATE'));
     const cta = document.getElementById('open-first-post');
-    cta.click();
-    await tick();
-    expect(fixture.seen.some(([type, id]) => type === 'activate' && id === 2));
-    fixture.setReusable(false);
-    cta.click();
-    await tick();
-    expect(fixture.seen.some(([type, url]) => type === 'open' &&
-      url === 'https://x.com/NASA/status/1546621144358391808'));
-    expect(!fixture.seen.some(([type]) => type === 'DO_TRANSLATE'));
+    const post = (body) => `<article data-testid="tweet">
+      <a href="/writer/status/42"><time>Now</time></a>${body}</article>`;
+    for (const [name, markup, expected] of [
+      ['English post', post('<div data-testid="tweetText" lang="en">A good call.</div>'), ['activate', 2]],
+      ['Chinese-only feed', post('<div data-testid="tweetText" lang="zh">一条中文帖。</div>'), ['open', 'https://x.com/NASA/status/1546621144358391808']],
+      ['Article without text', post(''), ['open', 'https://x.com/NASA/status/1546621144358391808']],
+      ['Empty feed', '', ['open', 'https://x.com/NASA/status/1546621144358391808']]
+    ]) {
+      fixture.setFeed(markup);
+      const start = fixture.seen.length;
+      cta.click();
+      await tick();
+      const actions = fixture.seen.slice(start).filter(([type]) => type !== 'GET_X_LEARNING_PAGE');
+      if (JSON.stringify(actions) !== JSON.stringify([expected])) {
+        throw new Error(`${name}: expected ${JSON.stringify([expected])}, got ${JSON.stringify(actions)}`);
+      }
+    }
     const provider = document.getElementById('default-provider');
     provider.value = 'deepseek';
     provider.dispatchEvent(new Event('change'));
@@ -93,8 +104,10 @@ test('settings guide a saved provider to a real X post without generating automa
   const html = readFileSync(path.join(optionsDir, 'options.html'), 'utf8')
     .replace('<script src="options.js" defer></script>', '');
   const source = readFileSync(path.join(optionsDir, 'options.js'), 'utf8');
-  writeFileSync(file, html.replace('</body>', `<pre id="fixture-result"></pre>
-    <script>(${installStub})();</script><script>${source}</script>
+  const learning = ['x-context.js', 'x-learning-ui.js', 'x-learning.js']
+    .map((name) => readFileSync(path.join(optionsDir, '..', name), 'utf8')).join('\n');
+  writeFileSync(file, html.replace('</body>', `<section id="fixture-feed"></section><pre id="fixture-result"></pre>
+    <script>(${installStub})();</script><script>${learning}</script><script>${source}</script>
     <script>(${runFixture})();</script></body>`));
   const result = spawnSync(chrome, [
     '--headless', '--disable-gpu', '--no-sandbox', '--disable-breakpad', '--disable-background-networking',
