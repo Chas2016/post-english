@@ -1,8 +1,10 @@
 # Post English · 读帖英语
 
+**Learn English from X posts**
+
 [简体中文](README.md) | English
 
-Post English is a Chrome extension for Chinese-speaking English learners who read X. Get help with a post or phrase, save expressions in context, and review them in another real post. The extension also translates web pages and helps turn Chinese drafts into English posts. It uses the DeepSeek or MiniMax service you configure.
+Post English is a Chrome extension for Chinese-speaking English learners who read X (Twitter). Get help with a post or phrase, save expressions in context, and review them in another real post. The extension also translates web pages and helps turn Chinese drafts into English posts. It uses the DeepSeek or MiniMax service you configure.
 
 Screenshots show the actual extension interface with sample posts, translations, and usage data.
 
